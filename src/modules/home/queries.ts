@@ -7,6 +7,7 @@ import { figuresOf, loadInsights } from "@/modules/insights/service";
 import { can, type Relation, type Scope } from "@/modules/permissions";
 import { buildBackbone, type PlanItem } from "@/modules/roadmap/backbone";
 import { classifyCaseStatus } from "@/modules/reliability/classify";
+import { unblockSteps } from "@/modules/readiness/unblock";
 
 /** Read-only data for the role home pages. Every figure is deterministic and traceable to records. */
 
@@ -29,7 +30,7 @@ export function waitingOn(c: PortfolioCase): { what: string; who: string }[] {
 
 export type CaseRow = {
   employeeId: string; personId: string | null; name: string; projectName: string | null; phase: string; assessed: string; reliability: string;
-  blocker: string | null; next: string | null; requirements: { done: number; total: number }; isSample: boolean;
+  blocker: string | null; next: string | null; unblock: string | null; requirements: { done: number; total: number }; isSample: boolean;
 };
 
 export async function loadCaseRows(scope: Scope, ids: string[], db: PrismaClient = prisma): Promise<CaseRow[]> {
@@ -41,6 +42,7 @@ export async function loadCaseRows(scope: Scope, ids: string[], db: PrismaClient
       employeeId: c.state.employee.id, personId: scope.cases[c.state.employee.id]?.personId ?? null, name: c.state.employee.name, projectName: c.state.employee.projectName,
       phase: scope.cases[c.state.employee.id]?.phase ?? "ONBOARDING", assessed: c.readiness.assessed, reliability: classifyCaseStatus(c.state).category,
       blocker: c.open[0]?.title ?? null, next: nextStep(c)?.title ?? null,
+      unblock: c.readiness.assessed === "BLOCKED" ? unblockSteps(c.state).map((s) => `${s.what} (${s.who})`).join("; ") || null : null,
       requirements: { done: reqs.filter((r) => r.status === "DONE" || r.status === "SATISFIED_BY_EXISTING_SKILL").length, total: reqs.filter((r) => r.status !== "WAIVED").length },
       isSample: people.find((p) => p.id === c.state.employee.id)?.person?.isSimulated ?? false,
     };

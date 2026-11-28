@@ -51,6 +51,18 @@ export async function updatePreboardingItem(raw: unknown, principal: Principal, 
     before: { status: item.status, blockerReason: item.blockerReason }, after: { status: data.status, blockerReason: data.blockerReason },
     details: `${item.employee.name}: "${item.title}" ${item.status} → ${input.status}${data.blockerReason ? ` (${data.blockerReason})` : ""}.`,
   }, db);
+
+  // When every pre-boarding item is done (or not applicable), the person moves to onboarding automatically:
+  // the deterministic consequence of this human update, audited like any phase change.
+  const remaining = (await db.preboardingItem.findMany({ where: { employeeId: item.employeeId } })).filter((x) => !isClosedItem(x.status));
+  if (!remaining.length) {
+    const actor = actorOf(principal);
+    const changed = await changePhase(db, { employeeId: item.employeeId, to: "ONBOARDING", reason: "Every pre-boarding item is complete", actor, allowedFrom: ["PRE_BOARDING"] });
+    if (changed) {
+      await audit({ actor, action: "HANDOVER_CONFIRMED", entityType: "OnboardingCase", entityId: `CASE-${item.employeeId}`, employeeId: item.employeeId, before: { phase: "PRE_BOARDING" }, after: { phase: "ONBOARDING" }, details: `${item.employee.name}: pre-boarding complete, moved to onboarding automatically.` }, db);
+      await recomputeCase(item.employeeId, "pre-boarding complete", actor, db);
+    }
+  }
 }
 
 /** HR-owned items that still block the hand-over. */

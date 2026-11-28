@@ -106,7 +106,10 @@ export async function recomputeCase(employeeId: string, trigger: string, actor: 
   }
   const detected = new Set(candidates.map((c) => c.fingerprint));
   for (const [fp, f] of existing) {
-    if (detected.has(fp) || f.status !== "OPEN" || f.category === "CONFLICT") continue; // conflicts are never auto-resolved
+    // Readiness/closure conflicts are never auto-resolved (a human decides). A conflict about an access status or KT stage
+    // that is no longer detected was superseded by a later update, so it clears like any other condition.
+    const progressionConflict = /^CONFLICT:(access\.|kt\.)/i.test(fp);
+    if (detected.has(fp) || f.status !== "OPEN" || (f.category === "CONFLICT" && !progressionConflict)) continue;
     await db.finding.update({ where: { id: f.id }, data: { status: "RESOLVED", resolvedAt: now, resolvedBy: "system", resolutionType: "CONDITION_CLEARED", resolution: `Condition no longer detected after: ${trigger}.` } });
     closed.push(f.title);
   }

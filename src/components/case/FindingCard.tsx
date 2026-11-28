@@ -75,6 +75,12 @@ export default function FindingCard({ finding, state, actions, showCase }: { fin
           </div>
           <h3 className="mt-2 font-semibold text-ink">{showCase && <Link href={`/employees/${state.employee.id}?tab=investigation#${finding.id}`} className="text-brand-700 hover:underline">{state.employee.name}: </Link>}{finding.title}</h3>
           <p className="mt-1 text-sm text-muted">{finding.description}</p>
+          {review && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-violet-50/60 px-3 py-2 text-sm text-body" data-testid="ai-review">
+              <AiChip model={review.model} at={review.at} note="A person decides" />
+              <span>{review.verdict === "CONFIRMED" ? "The AI Detective agrees this is a real issue." : review.verdict === "NOT_AN_ISSUE" ? "The AI Detective suggests this may not be an issue — you decide." : "The AI Detective is unsure."} <span className="text-subtle">Details in “Facts and sources”.</span></span>
+            </p>
+          )}
         </div>
         {actions}
       </div>
@@ -110,7 +116,7 @@ export default function FindingCard({ finding, state, actions, showCase }: { fin
             </div>
           </section>
           {review && (
-            <section className="mt-6" data-testid="ai-review">
+            <section className="mt-6" data-testid="ai-review-details">
               <h4 className="flex items-center gap-2 text-sm font-semibold text-ink">Detective review <AiChip model={review.model} at={review.at} note="A person decides" /></h4>
               <p className="mt-1 text-sm text-body">{review.verdict === "CONFIRMED" ? "The AI agrees this is a real issue." : review.verdict === "NOT_AN_ISSUE" ? "The AI suggests this may not be an issue — a person must decide." : "The AI is unsure."} {review.explanation}</p>
               {review.recommendedActions.length > 0 && <ul className="mt-2 space-y-1">{review.recommendedActions.map((a, i) => <li key={i} className="flex items-start gap-2 text-sm"><ArrowRight size={14} className="mt-0.5 shrink-0 text-violet-500" /><span>{a.action} <span className="inline-flex items-center gap-1 text-xs text-subtle"><UserRound size={11} />{roleLabel(a.ownerRole)}</span></span></li>)}</ul>}

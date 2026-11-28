@@ -50,7 +50,7 @@ export const GATE_LABEL: Record<GateId, string> = {
   BLOCKERS_OWNED: "Blockers owned",
 };
 export type GateStatus = "SATISFIED" | "UNSATISFIED" | "UNKNOWN";
-export type Gate = { id: GateId; label: string; status: GateStatus; reasons: string[]; evidenceIds: string[] };
+export type Gate = { id: GateId; label: string; status: GateStatus; reasons: string[]; evidenceIds: string[]; signedOffBy?: string | null };
 
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export const SEVERITY_RANK: Record<Severity, number> = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
@@ -133,6 +133,8 @@ export type EvidenceItem = {
   isSimulated: boolean;
   employeeId: string | null;
   projectId: string | null;
+  /** When the source was recorded in OnboardIQ (seed import or a later entry). */
+  ingestedAt?: string | null;
 };
 
 export type ClaimItem = {

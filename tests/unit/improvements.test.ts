@@ -41,6 +41,7 @@ describe("HR briefing", () => {
     const sections = JSON.parse(b.sectionsJson) as Section[];
     expect(sections.map((s) => s.key).slice(0, 2)).toEqual(["pipeline", "startDates"]);
     expect(sections.find((s) => s.key === "pipeline")!.statements.some((s) => s.text.includes("Noah Lane"))).toBe(true);
-    expect(b.sectionsJson).not.toContain("Leo Marin");
+    const pipeline = sections.find((s) => s.key === "pipeline")!;
+    expect(pipeline.statements.some((s) => s.text.includes("Leo Marin"))).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ export function PreboardingChecklist({ employeeId, name, items, canEdit, canHand
       </ul>
       {canHandover && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-canvas px-4 py-3">
-          <p className="text-sm text-muted">{hrOpen ? `Hand-over is possible once HR finishes ${hrOpen} more ${hrOpen === 1 ? "item" : "items"}.` : "HR's items are done. Confirm the hand-over to start onboarding with the Technical Lead."}</p>
+          <p className="text-sm text-muted">{hrOpen ? `When every item is done, ${name} moves to onboarding automatically. You can hand over earlier once HR finishes ${hrOpen} more ${hrOpen === 1 ? "item" : "items"}.` : `HR's items are done. Hand over now, or ${name} moves to onboarding automatically when every item is done.`}</p>
           {hrOpen ? (
             <button type="button" disabled className={buttonClass("secondary")}><ArrowRightCircle size={15} />Confirm hand-over</button>
           ) : (

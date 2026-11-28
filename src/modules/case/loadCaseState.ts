@@ -13,13 +13,14 @@ const personRef = (p: Person | null | undefined): PersonRef | null =>
 type EvidenceRow = {
   id: string; title: string; sourceType: string; author: string | null; senderRole: string | null; recipients: string; authorityLevel: string | null;
   timestamp: string; content: string; reviewStatus: string; isRequest: boolean; inReplyToId: string | null; isSimulated: boolean; employeeId: string | null; projectId: string | null;
+  ingestedAt?: string | null;
 };
 
 export const toEvidenceItem = (e: EvidenceRow): EvidenceItem => ({
   id: e.id, title: e.title, sourceType: e.sourceType, senderName: e.author, senderRole: e.senderRole,
   recipients: parseJson(e.recipients, [] as { name: string | null; role: string }[]), authorityLevel: e.authorityLevel,
   timestamp: e.timestamp, content: e.content, reviewStatus: e.reviewStatus, isRequest: e.isRequest, inReplyToId: e.inReplyToId,
-  isSimulated: e.isSimulated, employeeId: e.employeeId, projectId: e.projectId,
+  isSimulated: e.isSimulated, employeeId: e.employeeId, projectId: e.projectId, ingestedAt: e.ingestedAt ?? null,
 });
 
 export async function loadCaseState(employeeId: string, db: PrismaClient = prisma, evaluationDate = getEvaluationDate()): Promise<CaseState | null> {

@@ -85,10 +85,9 @@ describe("requirements on a project (Leo on Nimbus)", () => {
     expect((await db.employeeSkill.findUniqueOrThrow({ where: { id: claimed.id } })).source).toBe("TL_CONFIRMED");
   });
 
-  it("an employee can claim a skill on their own profile only; it stays claimed", async () => {
-    await claimSkill({ personId: LEO_PERSON, skillId: "SK-PYTHON", level: "BASIC" }, leo, db);
-    expect((await db.employeeSkill.findUniqueOrThrow({ where: { personId_skillId: { personId: LEO_PERSON, skillId: "SK-PYTHON" } } })).status).toBe("CLAIMED");
-    await expect(claimSkill({ personId: "P-EMP-ONB-001", skillId: "SK-PYTHON", level: "BASIC" }, leo, db)).rejects.toBeInstanceOf(PermissionError);
+  it("employees cannot add skills to their profile themselves", async () => {
+    await expect(claimSkill({ personId: LEO_PERSON, skillId: "SK-PYTHON", level: "BASIC" }, leo, db)).rejects.toBeInstanceOf(PermissionError);
+    expect(await db.employeeSkill.findUnique({ where: { personId_skillId: { personId: LEO_PERSON, skillId: "SK-PYTHON" } } })).toBeNull();
   });
 
   it("the Technical Lead can undo a check-off with a reason; it is audited and not re-applied", async () => {

@@ -45,6 +45,11 @@ async function loadFinding(db: PrismaClient, findingId: string, principal: Princ
 export async function resolveFinding(input: z.infer<typeof ResolveSchema>, principal: Principal, db: PrismaClient = prisma): Promise<void> {
   const data = ResolveSchema.parse(input);
   const f = await loadFinding(db, data.findingId, principal);
+  // Access findings describe the access record itself. They clear on their own once the record changes, so closing
+  // one by hand while the access still does not work would hide a real blocker.
+  if ((f.type === "ACCESS_NOT_USABLE" || f.type === "ACCESS_OWNER_UNKNOWN") && data.resolutionType !== "NEEDS_FOLLOW_UP") {
+    throw new DecisionError("This clears itself once the access changes. Use \"Update access\" to record the new status or who handles it; the employee then confirms it works.");
+  }
   if (f.status === "RESOLVED" || f.status === "DISMISSED") throw new DecisionError("This finding is already closed.");
   const evidenceIds = parseJson<string[]>(f.evidenceIds, []);
   if (data.resolutionType === "CONFIRMED_SOURCE" && (!data.winnerEvidenceId || !evidenceIds.includes(data.winnerEvidenceId))) {

@@ -4,6 +4,7 @@ import type { CaseState, Gate } from "@/domain/types";
 import { levelLabel, type ReadinessResult } from "@/modules/readiness/evaluate";
 import { EvidenceChip, GateIcon } from "@/components/ui/badges";
 import { StatusPill, toneFor } from "@/components/ui/primitives";
+import { GateTick } from "./GateTick";
 
 /** Reported, assessed and validated readiness — always shown separately. */
 export function ReadinessTriple({ readiness, reliability }: { readiness: ReadinessResult; reliability?: React.ReactNode }) {
@@ -28,29 +29,43 @@ export function ReadinessTriple({ readiness, reliability }: { readiness: Readine
   );
 }
 
-/** Gates as plain sentences ("Waiting for technical sign-off"); reasons and sources on demand. */
-export function GateList({ gates, compact = false }: { gates: Gate[]; compact?: boolean }) {
+/**
+ * Gates as plain sentences ("Waiting for technical sign-off"); reasons and sources on demand. With `employeeId` and
+ * `canSignOff`, the project's Technical Lead can tick open checks off (and undo their own ticks). Technical sign-off
+ * is never ticked: it is the validation decision below.
+ */
+export function GateList({ gates, compact = false, employeeId, canSignOff = false }: { gates: Gate[]; compact?: boolean; employeeId?: string; canSignOff?: boolean }) {
   const satisfied = gates.filter((g) => g.status === "SATISFIED").length;
+  const tickable = (g: Gate) => canSignOff && employeeId && g.id !== "TECH_VALIDATION_APPROVED";
   return (
     <div>
-      <p className="mb-2 text-xs text-subtle"><span className="tabular">{satisfied} of {gates.length}</span> done. Unknown never counts as done.</p>
+      <p className="mb-2 text-xs text-subtle">
+        <span className="tabular">{satisfied} of {gates.length}</span> done. Unknown never counts as done.
+        {canSignOff && " Tick a check off when you have confirmed it yourself; then record your validation to finish onboarding."}
+      </p>
       <ul className="divide-y divide-line">
         {gates.map((g) => (
           <li key={g.id} className="py-2" data-gate={g.id} data-status={g.status}>
             {compact ? (
               <div className="flex items-center gap-3"><GateIcon status={g.status} /><span className="text-sm text-body">{gateSentence(g.id, g.status)}</span></div>
             ) : (
-              <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-3">
-                  <GateIcon status={g.status} />
-                  <span className="flex-1 text-sm text-body">{gateSentence(g.id, g.status)}</span>
-                  <span className="text-xs text-subtle group-open:hidden">Details</span>
-                </summary>
-                <div className="ml-7 mt-1">
-                  <ul className="space-y-0.5 text-xs text-muted">{g.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-                  {g.evidenceIds.length > 0 && <div className="mt-1">{g.evidenceIds.slice(0, 4).map((id) => <EvidenceChip key={id} id={id} />)}</div>}
-                </div>
-              </details>
+              <div className="flex items-start gap-3">
+                <details className="group min-w-0 flex-1">
+                  <summary className="flex cursor-pointer list-none items-center gap-3">
+                    <GateIcon status={g.status} />
+                    <span className="flex-1 text-sm text-body">
+                      {gateSentence(g.id, g.status)}
+                      {g.signedOffBy && <span className="block text-xs text-emerald-700" data-testid={`signed-off-${g.id}`}>Marked done by {g.signedOffBy}</span>}
+                    </span>
+                    <span className="text-xs text-subtle group-open:hidden">Details</span>
+                  </summary>
+                  <div className="ml-7 mt-1">
+                    <ul className="space-y-0.5 text-xs text-muted">{g.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                    {g.evidenceIds.length > 0 && <div className="mt-1">{g.evidenceIds.slice(0, 4).map((id) => <EvidenceChip key={id} id={id} />)}</div>}
+                  </div>
+                </details>
+                {tickable(g) && <GateTick employeeId={employeeId!} gateId={g.id} label={g.label} status={g.status} signedOffBy={g.signedOffBy} />}
+              </div>
             )}
           </li>
         ))}

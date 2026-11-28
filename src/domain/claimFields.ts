@@ -57,6 +57,7 @@ export function parseField(field: string): ParsedField {
   if (lower === "case.project") return { kind: "CASE_PROJECT" };
   if (lower === "case.expectedreadyat") return { kind: "CASE_DATE", which: "expectedReadyAt" };
   if (lower === "case.readinessreviewat") return { kind: "CASE_DATE", which: "readinessReviewAt" };
+  if (/^gate\./i.test(f)) return { kind: "INFO", reason: "Readiness checks can only be ticked off by the project's Technical Lead on the case page." };
   if (/validat/i.test(f)) return { kind: "INFO", reason: "Readiness validation can only be recorded by a Technical Lead through the validation form." };
   if (/^(readiness|onboarding|docs|info|request|project)\./i.test(f)) return { kind: "INFO", reason: "Informational: recorded as a claim and used for conflict detection; never written to case state." };
   return { kind: "INFO", reason: "Not a whitelisted field; stored as information only." };

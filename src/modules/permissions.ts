@@ -62,7 +62,12 @@ export function isPhaseOwner(s: Scope, employeeId: string | null | undefined): b
   return c.phase === "PRE_BOARDING" ? c.relations.includes("HR") : c.relations.includes("TL");
 }
 
-const decider = (s: Scope, employeeId: string | null | undefined) => isPhaseOwner(s, employeeId) || has(s, employeeId, "LM");
+/**
+ * Practical (non-technical) helpers of a case: the employee's Line Manager, and HR for anyone blocked in onboarding
+ * (HR follows blocked people so access and logistics problems get fixed).
+ */
+const helper = (s: Scope, employeeId: string | null | undefined) => has(s, employeeId, "LM") || (has(s, employeeId, "HR") && s.cases[employeeId ?? ""]?.phase !== "PRE_BOARDING");
+const decider = (s: Scope, employeeId: string | null | undefined) => isPhaseOwner(s, employeeId) || helper(s, employeeId);
 const allOf = (ids: string[] | undefined, fn: (id: string) => boolean) => Boolean(ids?.length) && ids!.every(fn);
 const notEmployee = (s: Scope) => s.principal.role !== "EMPLOYEE";
 
@@ -78,11 +83,13 @@ export const PERMISSIONS = {
   },
   "claim.reviewTechnical": { label: "approve knowledge-transfer or technical claims", check: (s, c) => (c.employeeId ? has(s, c.employeeId, "TL") : c.projectId ? holds(s, "TECH_LEAD", c.projectId) : holds(s, "TECH_LEAD")) },
   "access.confirmUsable": { label: "confirm access works", check: (s, c) => Boolean(c.employeeId) && has(s, c.employeeId, "SELF") },
+  "access.update": { label: "update an access request", check: (s, c) => decider(s, c.employeeId) },
   "finding.decide": {
     label: "decide findings",
-    check: (s, c) => isPhaseOwner(s, c.employeeId) || (has(s, c.employeeId, "LM") && c.findingCategory !== undefined && !TECHNICAL_FINDING_CATEGORIES.has(c.findingCategory ?? "")),
+    check: (s, c) => isPhaseOwner(s, c.employeeId) || (helper(s, c.employeeId) && c.findingCategory !== undefined && !TECHNICAL_FINDING_CATEGORIES.has(c.findingCategory ?? "")),
   },
   "dependency.decide": { label: "confirm or reject dependencies", check: (s, c) => isPhaseOwner(s, c.employeeId) },
+  "gate.signoff": { label: "mark readiness checks done", check: (s, c) => has(s, c.employeeId, "TL") && s.cases[c.employeeId ?? ""]?.phase === "ONBOARDING" },
   "validation.record": {
     label: "record technical validation",
     check: (s, c) => (c.employeeId ? has(s, c.employeeId, "TL") && s.cases[c.employeeId]?.phase !== "PRE_BOARDING" : holds(s, "TECH_LEAD")),
@@ -111,7 +118,8 @@ export const PERMISSIONS = {
   "requirement.manage": { label: "define onboarding requirements", check: (s, c) => holds(s, "TECH_LEAD", c.projectId) },
   "requirement.decide": { label: "change requirement status or undo a check-off", check: (s, c) => holds(s, "TECH_LEAD", c.projectId) },
   "skill.confirm": { label: "confirm or reject skills", check: (s, c) => Boolean(c.personId) && (s.people[c.personId!] ?? []).includes("TL") },
-  "skill.claim": { label: "add a skill to your own profile", check: (s, c) => Boolean(s.personId) && c.personId === s.personId },
+  // Skills are earned by finishing onboarding (added when the Technical Lead validates readiness), never self-added.
+  "skill.claim": { label: "add a skill to your own profile", check: () => false },
   "profile.view": { label: "view this profile", check: (s, c) => Boolean(c.personId) && (s.isPMO || c.personId === s.personId || (s.people[c.personId!] ?? []).length > 0) },
   "improvement.create": { label: "create improvements", check: (s) => s.isPMO },
   "improvement.approve": { label: "approve improvements", check: (s) => s.isPMO },
@@ -158,7 +166,7 @@ export async function resolveScope(principal: Principal, db: Db = prisma): Promi
 
   const [mine, cases, employeeAssignments] = await Promise.all([
     personId ? db.projectAssignment.findMany({ where: { personId, status: "ACTIVE" }, select: { projectId: true, role: true } }) : Promise.resolve([]),
-    db.onboardingCase.findMany({ select: { employeeId: true, phase: true, employee: { select: { projectId: true, lineManagerId: true, personId: true } } } }),
+    db.onboardingCase.findMany({ select: { employeeId: true, phase: true, assessedStatus: true, employee: { select: { projectId: true, lineManagerId: true, personId: true } } } }),
     db.projectAssignment.findMany({ where: { role: "EMPLOYEE", status: "ACTIVE" }, select: { personId: true, projectId: true, reportsToPersonId: true } }),
   ]);
 
@@ -173,7 +181,8 @@ export async function resolveScope(principal: Principal, db: Db = prisma): Promi
     const phase = c.phase as Phase;
     const relations: Relation[] = [];
     if (isPMO) relations.push("PMO");
-    if (isHR && phase === "PRE_BOARDING") relations.push("HR");
+    // HR follows everyone in pre-boarding, and anyone blocked in onboarding (to fix access and logistics problems).
+    if (isHR && (phase === "PRE_BOARDING" || (phase === "ONBOARDING" && c.assessedStatus === "BLOCKED"))) relations.push("HR");
     if (roleOn(e.projectId, "ADDITIONAL_MANAGER")) relations.push("AM");
     if (personId && ((e.personId && reportsToMe.has(e.personId)) || e.lineManagerId === personId)) relations.push("LM");
     if (roleOn(e.projectId, "TECH_LEAD") && phase !== "PRE_BOARDING") relations.push("TL");

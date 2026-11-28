@@ -136,5 +136,35 @@ export function computeGates(state: CaseState): Gate[] {
     ? gate("BLOCKERS_OWNED", "UNSATISFIED", blockerReasons, unownedFindings.flatMap((f) => f.evidenceIds))
     : gate("BLOCKERS_OWNED", "SATISFIED", ["Every open blocker has a recorded owner."]));
 
-  return gates;
+  return applySignoffs(state, gates);
 }
+
+/**
+ * Technical Lead ticks: the latest gate.<ID> claim per gate (DONE or UNDONE). An active DONE tick satisfies the gate and
+ * keeps the underlying record reasons visible ("Records still show …"). Technical sign-off can never be ticked.
+ */
+export function latestSignoffs(state: CaseState): Map<string, { done: boolean; by: string; text: string; evidenceId: string }> {
+  const out = new Map<string, { done: boolean; by: string; text: string; evidenceId: string; at: string }>();
+  for (const c of state.claims.filter((x) => x.field.startsWith("gate.") && x.reviewStatus === "APPROVED" && x.origin === "HUMAN")) {
+    const ev = state.evidence.find((e) => e.id === c.evidenceId);
+    // Only the Technical Lead's own tick (written by readiness/signoff.ts) counts — never a claim from other evidence or AI.
+    if (ev?.sourceType !== "GATE_SIGNOFF") continue;
+    const at = `${ev?.ingestedAt ?? ""}|${c.evidenceId}`;
+    const id = c.field.slice(5);
+    const prev = out.get(id);
+    if (prev && prev.at >= at) continue;
+    out.set(id, { done: c.value === "DONE", by: ev?.senderName ?? "Technical Lead", text: c.excerpt, evidenceId: c.evidenceId, at });
+  }
+  return out;
+}
+
+function applySignoffs(state: CaseState, gates: Gate[]): Gate[] {
+  const ticks = latestSignoffs(state);
+  return gates.map((g) => {
+    const t = ticks.get(g.id);
+    if (!t?.done || g.id === "TECH_VALIDATION_APPROVED") return g;
+    if (g.status === "SATISFIED") return { ...g, signedOffBy: t.by };
+    return { ...g, status: "SATISFIED", signedOffBy: t.by, reasons: [`${t.by}: ${t.text}`, ...g.reasons.map((r) => `Records still show: ${r}`)], evidenceIds: [t.evidenceId, ...g.evidenceIds] };
+  });
+}
+

@@ -59,6 +59,19 @@ Onboarding status lives in trackers and emails that disagree. OnboardIQ shows wh
 - **My onboarding**: phase stepper, what to do next (confirm Nova VPN works), what he is waiting on and from whom (Helix → Access support), contacts (Sara Neri, Ben Okafor, HR), requirements with ticks, access with **Confirm it works**.
 - **My profile**: skills by category (confirmed / claimed, source) and earlier projects (Lumen, sample).
 
+## 6b. HR clears Leo's blocker; Leo confirms (60 s)
+
+- As **Hana Ilic (HR)**, Pre-boarding → **Blocked in onboarding** lists Leo Marin with what unblocks him. Open his case: the **What unblocks Leo** panel lists the three steps and who does each.
+- In the Access table (or on the access findings) click **Update access**: Helix Service Desk and Orion Portal → *Set up, not yet confirmed*, next step "Access support", note "Account created today". Each update is stored as evidence; the findings clear themselves.
+- As **Leo**, My onboarding → **Confirm it works** for Nova VPN, Helix Service Desk and Orion Portal.
+- Leo is no longer blocked (readiness "Not started": access works, knowledge transfer can begin) and drops off HR's blocked list. Marking a finding "fixed" without changing the access is refused — the record must change, not just the note.
+
+## 6c. Technical Lead finishes Leo's onboarding (45 s)
+
+- As **Ben Okafor (Technical Lead)**, open Leo's case. Under **Readiness checks**, each open check has a **Mark done** tick. Tick the remaining ones with a short note ("Checked this with Leo today"). Each tick is stored as evidence with Ben's name, shows "Marked done by Ben Okafor", keeps the original records visible under *Details* ("Records still show …") and can be undone.
+- Technical sign-off has no tick: it is the validation. With every other check done, readiness reads **Ready with support**. In **Technical validation** choose *Approve a readiness level → Independently ready*, write a comment (saved as the evidence for the decision) and record it.
+- Leo moves to **Ready**; the tracker status reads "Ready"; the skills the project trained are added to his profile. Validating is refused while someone is blocked or a check is still open.
+
 ## 7. PMO — briefing and improvement (50 s)
 
 - **Portfolio → Generate briefing**: portfolio risk, readiness distribution, urgent problems; every statement has a source chip.

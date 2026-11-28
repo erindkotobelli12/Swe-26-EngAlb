@@ -56,9 +56,10 @@
 ## Organisation model (to confirm with the Business Owner)
 
 1. "Manager" in the starter-pack case table means the **Line Manager**.
-2. Pre-boarding ends when HR's items are complete **and** the Line Manager confirms the hand-over.
+2. Pre-boarding ends automatically when **every** checklist item is done (or not applicable). The Line Manager may hand over earlier, once HR's items are complete.
 3. The Line Manager can update pre-boarding items for their own employees, alongside HR.
-4. An automatic skill check-off needs a **confirmed** skill at the required level or higher. Self-declared skills need a Technical Lead to confirm them.
+4. An automatic skill check-off needs a **confirmed** skill at the required level or higher. People do not add skills themselves: skills are added when the Technical Lead validates readiness on a project (the skills that project trained). Seeded claimed skills still need a Technical Lead to confirm them.
+4a. Independent readiness can only be validated when every other readiness gate is met. Blocked people in onboarding are also followed by HR, who can help clear practical (non-technical) blockers.
 5. A skill check-off counts toward the KT gates, but **never** replaces technical validation.
 6. The PMO's view is project-level and read-only for cases. Day-to-day decisions belong to the phase owner (HR in pre-boarding, the Technical Lead in onboarding); the Line Manager may decide non-technical findings about their own employees.
 7. Escalations go Line Manager → Additional Manager → PMO.
@@ -75,6 +76,9 @@ Further choices made while building it:
 - **Technical Lead candidates** are the project's Line Managers and people whose role is Technical Lead.
 - **Project health thresholds**: critical at 1 open critical finding; at risk at 1 high finding, 1 access item not working, 1 overdue follow-up, 1 stale case, 2 pending sign-offs, or a missing Additional Manager / Line Manager / Technical Lead (all in `src/config/thresholds.ts`, overridable by environment variable).
 - **One onboarding case per person.** A person whose case is closed is reopened in pre-boarding when reassigned.
+- **Technical Lead ticks.** During onboarding, the project's Technical Lead can tick any readiness check off except technical sign-off (that is the validation itself). A tick is the Technical Lead's own statement: it is stored verbatim as evidence with their name, audited, can be undone, and never changes the underlying records ("Records still show …" stays visible). A ticked "access working" means access no longer blocks the person. When every check except sign-off is done through ticks, the assessed level is *Ready with support* until the Technical Lead validates.
+- **The reported status follows the phase.** When a person changes phase in OnboardIQ, the tracker status shown as "Reported" is set to Pre-Onboarding / Onboarding / Ready / Onboarding closed. The original tracker row stays as evidence.
+- **Validation comment is the evidence.** The validation form no longer asks the Technical Lead to pick sources; the comment is saved as an evidence record and linked to the decision.
 
 ## Interpretations of the starter-pack data
 

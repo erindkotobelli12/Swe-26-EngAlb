@@ -34,6 +34,11 @@ export const LEVEL_RANK: Record<ReadinessLevel, number> = {
 
 function assessLevel(state: CaseState, gates: Gate[], graph: GraphResult): { level: ReadinessLevel; reasons: string[] } {
   if (gates.every((g) => g.status === "SATISFIED")) return { level: "INDEPENDENTLY_READY", reasons: ["Every readiness gate is satisfied, including technical-owner validation."] };
+  // The Technical Lead ticked the remaining checks off: everything but their own sign-off is done.
+  const ticked = gates.some((g) => g.signedOffBy);
+  if (ticked && gates.filter((g) => g.id !== "TECH_VALIDATION_APPROVED").every((g) => g.status === "SATISFIED")) {
+    return { level: "READY_WITH_SUPPORT", reasons: ["Every readiness check is done (some ticked off by the Technical Lead). Only the Technical Lead's validation is outstanding."] };
+  }
 
   // KT already covered by a confirmed skill is not part of the learning path, so it does not drive the level.
   const agreed = state.kt.filter((k) => k.status === "CONFIRMED" && k.required && !k.coveredBySkill);
@@ -44,16 +49,19 @@ function assessLevel(state: CaseState, gates: Gate[], graph: GraphResult): { lev
 
   if (!progressed.length) {
     if (state.employee.startDate > state.evaluationDate) return { level: "PRE_ONBOARDING", reasons: [`Start date ${state.employee.startDate} is after the evaluation date.`] };
-    const blockedKt = agreed.filter((k) => display.get(nodeKey("kt", k.id))?.display === "BLOCKED");
+    // A Technical Lead who ticked "access working" (or every check) has decided access no longer blocks this person.
+    const accessCleared = gates.find((g) => g.id === "ACCESS_USABLE")?.signedOffBy != null && gates.find((g) => g.id === "ACCESS_USABLE")?.status === "SATISFIED";
+    const allChecksDone = gates.filter((g) => g.id !== "TECH_VALIDATION_APPROVED").every((g) => g.status === "SATISFIED");
+    const blockedKt = accessCleared ? [] : agreed.filter((k) => display.get(nodeKey("kt", k.id))?.display === "BLOCKED");
     if (blockedKt.length) {
       const blockers = blockedKt.flatMap((k) => display.get(nodeKey("kt", k.id))!.blockedBy.map((b) => display.get(b)?.label ?? b));
       return { level: "BLOCKED", reasons: [`KT cannot start: ${blockedKt.map((k) => k.title).join(", ")} blocked by ${[...new Set(blockers)].join(", ")} (confirmed dependency).`] };
     }
-    const unusable = state.access.filter((a) => a.required && a.status !== "USABLE");
+    const unusable = accessCleared ? [] : state.access.filter((a) => a.required && a.status !== "USABLE");
     if (!agreed.length && unusable.length) {
       return { level: "BLOCKED", reasons: [`Required access not usable (${unusable.map((a) => a.application).join(", ")}) and no KT activity has started; no confirmed dependency shows what could proceed meanwhile.`] };
     }
-    if (/blocked/i.test(state.employee.trackerStatus)) return { level: "BLOCKED", reasons: ["Tracker reports Blocked; accepted conservatively although the cause is not recorded."] };
+    if (/blocked/i.test(state.employee.trackerStatus) && !allChecksDone) return { level: "BLOCKED", reasons: ["Tracker reports Blocked; accepted conservatively although the cause is not recorded."] };
     if (agreed.length || state.access.length) return { level: "PRE_ONBOARDING", reasons: ["Prerequisites are recorded but no KT activity has started."] };
     return { level: "UNKNOWN", reasons: ["Insufficient evidence: no access, KT or execution records. Unknown is not treated as progress."] };
   }

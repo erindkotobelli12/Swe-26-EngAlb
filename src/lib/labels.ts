@@ -30,7 +30,7 @@ export const PHASES = ["PRE_BOARDING", "ONBOARDING", "READY", "CLOSED"] as const
 
 export const READINESS_LABEL: Record<string, string> = {
   UNKNOWN: "Unknown",
-  PRE_ONBOARDING: "Pre-onboarding",
+  PRE_ONBOARDING: "Not started",
   BLOCKED: "Blocked",
   SHADOWING: "Shadowing",
   SUPPORTED_EXECUTION: "Supported execution",
@@ -178,6 +178,9 @@ export const SOURCE_TYPE_LABEL: Record<string, string> = {
   TRACKER: "Tracker entry",
   TRACKER_NOTE: "Tracker note",
   EMPLOYEE_UPDATE: "Employee update",
+  STATUS_UPDATE: "Status update",
+  GATE_SIGNOFF: "Readiness check sign-off",
+  VALIDATION_NOTE: "Technical validation note",
   MEETING_NOTE: "Meeting note",
   DOCUMENT: "Document",
   OTHER: "Other",
@@ -208,6 +211,9 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   IMPROVEMENT_UPDATED: "Improvement updated",
   READINESS_VALIDATION_RECORDED: "Technical validation recorded",
   ACCESS_USE_CONFIRMED: "Access confirmed working",
+  ACCESS_STATUS_UPDATED: "Access updated",
+  GATE_SIGNED_OFF: "Readiness check marked done",
+  GATE_SIGNOFF_UNDONE: "Readiness check sign-off undone",
   FINDING_RESOLVED: "Finding resolved",
   FINDING_DISMISSED: "Finding dismissed",
   AI_FINDING_ACCEPTED: "AI suggestion accepted",

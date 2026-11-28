@@ -163,7 +163,7 @@ export async function setRequirementStatus(raw: unknown, principal: Principal, d
 export async function proposedProfileSkills(employeeId: string, db: PrismaClient = prisma) {
   const e = await db.employee.findUnique({ where: { id: employeeId }, include: { case: true, person: { include: { skills: true } } } });
   if (!e?.projectId || !e.person || e.case?.phase !== "READY") return [];
-  const reqs = await db.onboardingRequirement.findMany({ where: { projectId: e.projectId, type: "SKILL", status: "ACTIVE", skillId: { not: null } }, include: { skill: true } });
+  const reqs = await db.onboardingRequirement.findMany({ where: { projectId: e.projectId, type: { in: ["SKILL", "KT_ACTIVITY"] }, status: "ACTIVE", skillId: { not: null } }, include: { skill: true } });
   return reqs.filter((r) => !e.person!.skills.some((s) => s.skillId === r.skillId && s.status === "CONFIRMED" && evaluateCheckoff(r, [s]).kind === "SATISFIED"))
     .map((r) => ({ requirementId: r.id, skillId: r.skillId!, skillName: r.skill!.name, level: r.requiredLevel ?? "BASIC" }));
 }
@@ -174,16 +174,27 @@ export async function addProjectSkillsToProfile(raw: unknown, principal: Princip
   if (!e?.projectId || !e.personId) throw new DecisionError("Unknown case.");
   await assertAllowed(principal, "requirement.decide", { projectId: e.projectId }, db);
   await assertAllowed(principal, "validation.record", { employeeId }, db);
+  return addTrainedSkills(db, employeeId, actorOf(principal));
+}
+
+/**
+ * Skills are earned by finishing onboarding: when the Technical Lead validates someone as ready on a project, the
+ * skills that project's requirements trained (skill requirements and knowledge-transfer requirements with a linked skill)
+ * are added to the profile as CONFIRMED, source PREVIOUS_PROJECT. Called by the validation module after the human decision.
+ */
+export async function addTrainedSkills(db: PrismaClient, employeeId: string, actor: Actor): Promise<number> {
+  const e = await db.employee.findUnique({ where: { id: employeeId } });
+  if (!e?.projectId || !e.personId) return 0;
   const proposals = await proposedProfileSkills(employeeId, db);
   const at = auditTimestamp();
   for (const p of proposals) {
     const before = await db.employeeSkill.findUnique({ where: { personId_skillId: { personId: e.personId, skillId: p.skillId } } });
     const rec = await db.employeeSkill.upsert({
       where: { personId_skillId: { personId: e.personId, skillId: p.skillId } },
-      update: { level: p.level, status: "CONFIRMED", source: "PREVIOUS_PROJECT", projectId: e.projectId, confirmedById: principal.userId, confirmedAt: at, updatedAt: at },
-      create: { personId: e.personId, skillId: p.skillId, level: p.level, status: "CONFIRMED", source: "PREVIOUS_PROJECT", projectId: e.projectId, confirmedById: principal.userId, confirmedAt: at, createdAt: at },
+      update: { level: p.level, status: "CONFIRMED", source: "PREVIOUS_PROJECT", projectId: e.projectId, confirmedById: actor.userId, confirmedAt: at, updatedAt: at },
+      create: { personId: e.personId, skillId: p.skillId, level: p.level, status: "CONFIRMED", source: "PREVIOUS_PROJECT", projectId: e.projectId, confirmedById: actor.userId, confirmedAt: at, createdAt: at },
     });
-    await audit({ actor: actorOf(principal), action: "SKILL_CONFIRMED", entityType: "EmployeeSkill", entityId: rec.id, employeeId, before: before ? { status: before.status, level: before.level } : null, after: { status: "CONFIRMED", level: p.level, source: "PREVIOUS_PROJECT" }, details: `${e.name}: ${p.skillName} added to the profile after validated readiness on the project.` }, db);
+    await audit({ actor, action: "SKILL_CONFIRMED", entityType: "EmployeeSkill", entityId: rec.id, employeeId, before: before ? { status: before.status, level: before.level } : null, after: { status: "CONFIRMED", level: p.level, source: "PREVIOUS_PROJECT" }, details: `${e.name}: ${p.skillName} added to the profile after validated readiness on the project.` }, db);
   }
   return proposals.length;
 }

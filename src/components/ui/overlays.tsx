@@ -1,10 +1,20 @@
 "use client";
+import * as React from "react";
 import * as RDialog from "@radix-ui/react-dialog";
 import * as RDropdown from "@radix-ui/react-dropdown-menu";
 import * as RPopover from "@radix-ui/react-popover";
 import * as RTooltip from "@radix-ui/react-tooltip";
 import { X } from "lucide-react";
 import { cn } from "./primitives";
+
+/**
+ * Radix `asChild` needs a real element. A trigger passed in from a server component arrives as a lazy reference during
+ * server rendering, so Radix would render nothing and hydration would fail. Wrapping it in an element created here keeps
+ * the trigger in the server HTML. Clicks and Enter on the inner button bubble up to it.
+ */
+const TriggerSlot = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpanElement>>(function TriggerSlot({ className, ...props }, ref) {
+  return <span ref={ref} {...props} className={cn("inline-flex max-w-full", className)} />;
+});
 
 /* ---------- Dialog ---------- */
 
@@ -14,7 +24,7 @@ export function Dialog({ open, onOpenChange, trigger, title, description, childr
 }) {
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <RDialog.Trigger asChild>{trigger}</RDialog.Trigger>}
+      {trigger && <RDialog.Trigger asChild><TriggerSlot>{trigger}</TriggerSlot></RDialog.Trigger>}
       <RDialog.Portal>
         <RDialog.Overlay className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-[1px]" />
         <RDialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card border border-line bg-surface shadow-pop" style={{ maxWidth: width }}>
@@ -40,7 +50,7 @@ export function Drawer({ open, onOpenChange, trigger, title, description, childr
 }) {
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <RDialog.Trigger asChild>{trigger}</RDialog.Trigger>}
+      {trigger && <RDialog.Trigger asChild><TriggerSlot>{trigger}</TriggerSlot></RDialog.Trigger>}
       <RDialog.Portal>
         <RDialog.Overlay className="fixed inset-0 z-40 bg-slate-900/20" />
         <RDialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-pop" style={{ maxWidth: width }}>
@@ -109,7 +119,7 @@ export const TooltipProvider = RTooltip.Provider;
 export function Tooltip({ content, children, side = "top" }: { content: React.ReactNode; children: React.ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
   return (
     <RTooltip.Root delayDuration={200}>
-      <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
+      <RTooltip.Trigger asChild><TriggerSlot>{children}</TriggerSlot></RTooltip.Trigger>
       <RTooltip.Portal>
         <RTooltip.Content side={side} sideOffset={6} className="z-50 max-w-xs rounded-md bg-slate-900 px-2.5 py-1.5 text-xs leading-snug text-white shadow-pop">
           {content}
@@ -125,7 +135,7 @@ export function Tooltip({ content, children, side = "top" }: { content: React.Re
 export function Popover({ trigger, children, onOpenChange, width = 360 }: { trigger: React.ReactNode; children: React.ReactNode; onOpenChange?: (open: boolean) => void; width?: number }) {
   return (
     <RPopover.Root onOpenChange={onOpenChange}>
-      <RPopover.Trigger asChild>{trigger}</RPopover.Trigger>
+      <RPopover.Trigger asChild><TriggerSlot>{trigger}</TriggerSlot></RPopover.Trigger>
       <RPopover.Portal>
         <RPopover.Content sideOffset={6} collisionPadding={16} className="z-50 rounded-lg border border-line bg-surface p-4 text-sm shadow-pop" style={{ width }}>
           {children}

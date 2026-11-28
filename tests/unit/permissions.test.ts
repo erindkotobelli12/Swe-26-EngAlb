@@ -68,14 +68,19 @@ describe("scoped permissions: role + relationship + phase", () => {
     expect(can(s, "finding.decide", { employeeId: "ONB-002", findingCategory: "CONFLICT" })).toBe(false);
   });
 
-  it("HR sees everyone in pre-boarding but cannot edit an onboarding-phase case", async () => {
+  it("HR sees everyone in pre-boarding and people blocked in onboarding, but cannot edit an onboarding-phase case", async () => {
     const s = await resolveScope(hr, db);
     expect(Object.keys(s.cases)).toContain("ONB-006");
-    expect(Object.values(s.cases).every((c) => c.phase === "PRE_BOARDING")).toBe(true);
     expect(can(s, "preboarding.update", { employeeId: "ONB-006" })).toBe(true);
     expect(can(s, "evidence.review", { employeeId: "ONB-006" })).toBe(true);
-    for (const p of ["preboarding.update", "evidence.review", "dependency.decide", "case.view"] as const) expect(can(s, p, { employeeId: "ONB-002" })).toBe(false);
-    expect(can(s, "finding.decide", { employeeId: "ONB-002", findingCategory: "ACCESS" })).toBe(false);
+    // Eva is in onboarding and not blocked: not HR's.
+    expect(can(s, "case.view", { employeeId: "ONB-005" })).toBe(false);
+    // Leo is blocked in onboarding: HR follows him and may help with practical blockers, but not edit pre-boarding or decide technical matters.
+    expect(s.cases["ONB-002"]?.phase).toBe("ONBOARDING");
+    expect(can(s, "case.view", { employeeId: "ONB-002" })).toBe(true);
+    expect(can(s, "finding.decide", { employeeId: "ONB-002", findingCategory: "ACCESS" })).toBe(true);
+    for (const p of ["preboarding.update", "evidence.review", "dependency.decide", "validation.record"] as const) expect(can(s, p, { employeeId: "ONB-002" })).toBe(false);
+    expect(can(s, "finding.decide", { employeeId: "ONB-002", findingCategory: "CONFLICT" })).toBe(false);
   });
 
   it("an Additional Manager sees only their own projects' managers and teams", async () => {
@@ -96,8 +101,8 @@ describe("scoped permissions: role + relationship + phase", () => {
     expect(can(s, "case.view", { employeeId: "ONB-001" })).toBe(false);
     expect(can(s, "profile.view", { personId: "P-EMP-ONB-001" })).toBe(false);
     expect(can(s, "profile.view", { personId: "P-EMP-ONB-002" })).toBe(true);
-    expect(can(s, "skill.claim", { personId: "P-EMP-ONB-002" })).toBe(true);
-    expect(can(s, "skill.claim", { personId: "P-EMP-ONB-001" })).toBe(false);
+    // Skills are earned by finishing onboarding, never self-added.
+    expect(can(s, "skill.claim", { personId: "P-EMP-ONB-002" })).toBe(false);
   });
 
   it("the PMO sees every case but cannot approve a follow-up or record a validation", async () => {

@@ -39,6 +39,8 @@ import { Card, EmptyState, EvidenceChip, ProvenanceBadge, SeverityBadge } from "
 import { ButtonLink, EmptyState as UIEmptyState, LinkTabs, PhaseStepper } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CaseMenu } from "@/components/case/CaseMenu";
+import { unblockSteps } from "@/modules/readiness/unblock";
+import { AccessUpdateButton } from "@/components/case/AccessUpdate";
 import { label, roleLabel } from "@/lib/labels";
 import { PreboardingChecklist } from "@/components/preboarding/Checklist";
 import { openHrItems } from "@/modules/preboarding/service";
@@ -76,10 +78,23 @@ export default async function EmployeeCase({ params, searchParams }: { params: P
         {tab === "overview" && (
           <div className="space-y-5">
             <ReadinessTriple readiness={readiness} reliability={<ReliabilityBadge r={classifyCaseStatus(state)} />} />
+            {readiness.assessed === "BLOCKED" && unblockSteps(state).length > 0 && (
+              <Card title={`What unblocks ${state.employee.name.split(" ")[0]}`} className="border-red-200">
+                <ol className="space-y-2" data-testid="unblock-steps">
+                  {unblockSteps(state).map((s, i) => (
+                    <li key={s.what} className="flex gap-3 text-sm">
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-red-50 text-[11px] font-semibold text-red-700">{i + 1}</span>
+                      <span><span className="font-medium text-ink">{s.what}</span><span className="block text-xs text-subtle">Who: {s.who} · How: {s.how}</span></span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-3 text-xs text-subtle">Blocked ends when every required application works (confirmed by the employee) or knowledge transfer can start. Resolving a finding alone does not change the access record.</p>
+              </Card>
+            )}
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
               <div className="space-y-5">
-                <Card title="Readiness gates"><GateList gates={readiness.gates} /></Card>
-                <Card title="Access"><AccessTable state={state} /></Card>
+                <Card title="Readiness checks"><GateList gates={readiness.gates} employeeId={id} canSignOff={can(scope, "gate.signoff", { employeeId: id })} /></Card>
+                <Card title="Access"><AccessTable state={state} canUpdate={can(scope, "access.update", { employeeId: id })} /></Card>
                 <Card title="Knowledge transfer"><KTTable state={state} /></Card>
               </div>
               <div className="space-y-5">
@@ -91,7 +106,7 @@ export default async function EmployeeCase({ params, searchParams }: { params: P
                 <Card title="Technical validation" id="validation">
                   <ValidationHistory state={state} />
                   {can(scope, "validation.record", { employeeId: id })
-                    ? <div className="mt-4 border-t border-line pt-4"><p className="mb-2 text-xs text-subtle">Decide with the gates and evidence on this page in view. Assessment results and AI output never replace observed execution.</p><ValidationForm employeeId={id} evidence={[...state.evidence, ...state.projectEvidence].filter((e) => e.reviewStatus === "APPROVED").map((e) => ({ id: e.id, title: e.title }))} /></div>
+                    ? <div className="mt-4 border-t border-line pt-4"><p className="mb-2 text-xs text-subtle">Decide with the gates and evidence on this page in view. Assessment results and AI output never replace observed execution.</p><ValidationForm employeeId={id} /></div>
                     : <p className="mt-3 text-xs text-subtle">Only a Technical Lead can record a validation decision.</p>}
                 </Card>
               </div>
@@ -159,7 +174,13 @@ function InvestigationTab({ state, scope }: { state: CaseState; scope: Scope }) 
   const closed = state.findings.filter((f) => f.status === "RESOLVED" || f.status === "DISMISSED");
   const decide = (f: CaseState["findings"][number]) => can(scope, "finding.decide", { employeeId: state.employee.id, findingCategory: f.category });
   const caseEvidence = state.evidence.filter((e) => e.sourceType !== "TRACKER").map((e) => ({ id: e.id, title: e.title }));
-  const actions = (f: CaseState["findings"][number]) => decide(f) ? <FindingActions findingId={f.id} status={f.status} evidenceIds={f.evidenceIds} caseEvidence={caseEvidence} /> : undefined;
+  // Access findings clear themselves when the access record changes, so they offer "Update access" instead of a manual resolve.
+  const accessOf = (f: CaseState["findings"][number]) => (f.type === "ACCESS_NOT_USABLE" || f.type === "ACCESS_OWNER_UNKNOWN") ? state.access.find((a) => f.affectedEntities.some((e) => e.type === "access" && e.id === a.id) && a.status !== "USABLE") : undefined;
+  const actions = (f: CaseState["findings"][number]) => {
+    const access = accessOf(f);
+    if (access && f.status === "OPEN") return can(scope, "access.update", { employeeId: state.employee.id }) ? <AccessUpdateButton accessId={access.id} application={access.application} status={access.status} owner={access.owner} employeeName={state.employee.name} /> : undefined;
+    return decide(f) ? <FindingActions findingId={f.id} status={f.status} evidenceIds={f.evidenceIds} caseEvidence={caseEvidence} /> : undefined;
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
-import { auditTimestamp } from "@/lib/clock";
+import { auditTimestamp, getEvaluationDate } from "@/lib/clock";
+
+const REPORTED_STATUS: Record<Phase, string> = { PRE_BOARDING: "Pre-Onboarding", ONBOARDING: "Onboarding", READY: "Ready", CLOSED: "Onboarding closed" };
 import { audit, type Actor } from "@/modules/audit";
 import type { Phase } from "@/modules/permissions";
 
@@ -19,6 +21,8 @@ export async function changePhase(
   if (from === input.to || !input.allowedFrom.includes(from)) return null;
   const at = auditTimestamp();
   await db.onboardingCase.update({ where: { id: c.id }, data: { phase: input.to, phaseChangedAt: at, phaseChangedBy: input.actor.label } });
+  // The reported status follows the phase from now on. The original tracker row is kept verbatim as evidence.
+  await db.employee.update({ where: { id: input.employeeId }, data: { trackerStatus: REPORTED_STATUS[input.to], lastUpdate: getEvaluationDate() } });
   await audit({
     actor: input.actor, action: "PHASE_CHANGED", entityType: "OnboardingCase", entityId: c.id, employeeId: input.employeeId,
     before: { phase: from }, after: { phase: input.to }, details: `${c.employee.name}: ${from} → ${input.to}. Reason: ${input.reason}`,

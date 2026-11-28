@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/clock";
 import { label, READINESS_LABEL, roleLabel, SKILL_CATEGORY_LABEL, SKILL_LEVEL_LABEL, SKILL_SOURCE_LABEL, SKILL_STATUS_LABEL } from "@/lib/labels";
 import { AddSkillDialog, SkillDecision } from "@/components/requirements/Controls";
 import { loadProfile } from "@/modules/people/profile";
+import { can } from "@/modules/permissions";
 import { getScope } from "@/server/principal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Avatar, ButtonLink, Card, DataTable, EmptyState, PersonChip, PhaseStepper, SampleTag, StatusPill, toneFor } from "@/components/ui/primitives";
@@ -27,11 +28,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
         title={<span className="flex items-center gap-3"><Avatar name={person.name} size={40} />{person.name ?? "Name not recorded"}{person.isSample && <SampleTag />}</span>}
         subtitle={current ? `${roleLabel(current.role)} on ${current.projectName}` : roleLabel(person.role)}
         meta={<>
-          {lineManager && <span className="text-sm text-muted">Line Manager: <Link href={`/people/${lineManager.id}`} className="font-medium text-ink hover:underline">{lineManager.name}</Link></span>}
+          {lineManager && <span className="text-sm text-muted">Line Manager: {can(scope, "profile.view", { personId: lineManager.id }) ? <Link href={`/people/${lineManager.id}`} className="font-medium text-ink hover:underline">{lineManager.name}</Link> : <span className="font-medium text-ink">{lineManager.name}</span>}</span>}
           {employee?.phase && <PhaseStepper phase={employee.phase} />}
         </>} />
       <div className="space-y-6">
-        <Card id="skills" title="Skills" subtitle="Only confirmed skills tick off onboarding requirements." actions={profile.canClaim ? <AddSkillDialog personId={person.id} skills={profile.catalog} /> : undefined}>
+        <Card id="skills" title="Skills" subtitle="Skills are added when someone finishes onboarding on a project: the Technical Lead's validation adds what the project trained." actions={profile.canClaim ? <AddSkillDialog personId={person.id} skills={profile.catalog} /> : undefined}>
           {profile.skills.length ? (
             <div className="grid gap-5 md:grid-cols-2">
               {[...new Set(profile.skills.map((s) => s.category))].map((cat) => (
@@ -54,7 +55,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
                 </section>
               ))}
             </div>
-          ) : <EmptyState title={mine ? "You haven't added any skills yet." : "No skills recorded yet."} action={profile.canClaim ? <AddSkillDialog personId={person.id} skills={profile.catalog} /> : undefined} />}
+          ) : <EmptyState title={mine ? "No skills yet. They are added when you finish onboarding on a project." : "No skills recorded yet."} action={profile.canClaim ? <AddSkillDialog personId={person.id} skills={profile.catalog} /> : undefined} />}
         </Card>
         <Card title="Projects" subtitle="Current and earlier assignments.">
           <DataTable rows={rows} rowKey={(r) => r.id} caption="Project assignments"

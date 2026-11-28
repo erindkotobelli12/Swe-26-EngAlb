@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -6,6 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
  * Runs serially on a freshly seeded database. LLM-dependent steps are in separate @llm tests.
  */
 test.describe.configure({ mode: "serial" });
+// The role journey changes Leo's case; these stories start again from the seeded starter-pack state.
+test.beforeAll(() => { if (process.env.E2E_RESEED !== "false") execSync("npm run db:seed", { stdio: "ignore" }); });
 
 async function as(page: Page, userId: string) {
   await page.context().addCookies([{ name: "demo_user", value: userId, url: test.info().project.use.baseURL! }]);
@@ -61,7 +64,7 @@ test("4. Simulator changes only the simulated level; the actual record is unchan
   await expect(page.locator('select[data-toggle="access:ACC-LEO-HELIX"]')).toHaveValue("USABLE");
   await page.locator('select[data-toggle="access:ACC-LEO-ORION"]').selectOption("APPROVED");
   await expect(page.getByTestId("sim-current")).toHaveText("Blocked");
-  await expect(page.getByTestId("sim-result")).toContainText("Pre-onboarding");
+  await expect(page.getByTestId("sim-result")).toContainText("Not started");
   await page.goto("/employees/ONB-002");
   await expect(page.getByTestId("assessed-level")).toHaveText("Blocked");
 });
@@ -112,7 +115,7 @@ test("6. The response is recorded; approving its claim makes Helix usable and th
 
   await page.goto("/employees/ONB-002");
   await expect(page.locator('[data-access="Helix Service Desk"]')).toHaveAttribute("data-status", "USABLE");
-  await expect(page.getByTestId("assessed-level")).toHaveText("Pre-onboarding");
+  await expect(page.getByTestId("assessed-level")).toHaveText("Not started");
   await page.goto("/employees/ONB-002?tab=roadmap");
   await expect(page.getByTestId("roadmap-diff")).toContainText(/Practical ticket-handling KT: Blocked → To do/i);
   await page.goto("/employees/ONB-002?tab=history");
@@ -135,7 +138,7 @@ test("7. Eva: the conflict is shown side by side; only the project's Technical L
   await page.goto("/employees/ONB-002#validation");
   const form = page.getByTestId("validation-form");
   await form.getByLabel("Validation decision").selectOption("NEEDS_MORE_EVIDENCE");
-  await form.getByLabel(/Delayed account: Leo Marin/).check();
+  await expect(form.getByText(/Evidence relied on/i)).toHaveCount(0);
   await form.getByLabel("Validation comment").fill("Access works now, but no knowledge transfer has been observed yet.");
   await form.getByRole("button", { name: "Record validation decision" }).click();
   await expect(page.getByTestId("validation-history")).toContainText("Needs more evidence");

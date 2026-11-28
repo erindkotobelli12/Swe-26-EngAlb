@@ -9,15 +9,18 @@ const hr: Principal = { userId: "demo-hr", role: "HR", employeeId: null, name: "
 const sara: Principal = { userId: "demo-lm-sara", role: "LINE_MANAGER", employeeId: null, name: "Sara Neri" };
 const maya: Principal = { userId: "test-maya", role: "LINE_MANAGER", employeeId: null, name: "Maya Ford", personId: "P-LM-MAYA-FORD" };
 let original: { id: string; status: string; blockerReason: string | null }[] = [];
+let tracker: { trackerStatus: string; lastUpdate: string } = { trackerStatus: "", lastUpdate: "" };
 
 beforeAll(async () => {
   await db.user.upsert({ where: { id: maya.userId }, update: {}, create: { id: maya.userId, name: maya.name, email: "maya.test@onboardiq.demo", role: "LINE_MANAGER", personId: "P-LM-MAYA-FORD" } });
   original = await db.preboardingItem.findMany({ where: { employeeId: NOAH }, select: { id: true, status: true, blockerReason: true } });
+  tracker = await db.employee.findUniqueOrThrow({ where: { id: NOAH }, select: { trackerStatus: true, lastUpdate: true } });
 });
 // Restore the seeded state so other test files see Noah in pre-boarding.
 afterAll(async () => {
   for (const o of original) await db.preboardingItem.update({ where: { id: o.id }, data: { status: o.status, blockerReason: o.blockerReason } });
   await db.onboardingCase.update({ where: { employeeId: NOAH }, data: { phase: "PRE_BOARDING" } });
+  await db.employee.update({ where: { id: NOAH }, data: tracker });
   await db.$disconnect();
 });
 
@@ -44,6 +47,8 @@ describe("pre-boarding and the hand-over to onboarding", () => {
     const change = await db.auditLog.findFirstOrThrow({ where: { action: "PHASE_CHANGED", employeeId: NOAH }, orderBy: { timestamp: "desc" } });
     expect(change.actorLabel).toContain("Maya Ford");
     expect(JSON.parse(change.after!)).toEqual({ phase: "ONBOARDING" });
+    // What the tracker reports follows the phase.
+    expect((await db.employee.findUniqueOrThrow({ where: { id: NOAH } })).trackerStatus).toBe("Onboarding");
     // HR's scope ends at the hand-over.
     const item = await db.preboardingItem.findFirstOrThrow({ where: { employeeId: NOAH, templateKey: "welcome" } });
     await expect(updatePreboardingItem({ itemId: item.id, status: "TODO" }, hr, db)).rejects.toBeInstanceOf(PermissionError);

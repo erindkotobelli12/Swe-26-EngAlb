@@ -147,6 +147,76 @@ test("6. Leo: phase, next steps, contacts and requirements; skills and earlier p
   await expect(page.getByText("This case isn't available.")).toBeVisible();
 });
 
+test("6b. HR fixes Leo's access; Leo confirms it works; he is no longer blocked", async ({ page }) => {
+  await as(page, "demo-hr");
+  await page.goto("/preboarding");
+  await expect(page.getByTestId("blocked-in-onboarding")).toContainText("Leo Marin");
+  await page.goto("/employees/ONB-002");
+  await expect(page.getByTestId("unblock-steps")).toContainText("Helix Service Desk");
+  await expect(page.getByTestId("unblock-steps")).toContainText("confirms Nova VPN works");
+  await page.goto("/preboarding");
+  await page.getByTestId("fix-blockers-Leo Marin").click();
+  for (const app of ["Helix Service Desk", "Orion Portal"]) {
+    await page.getByTestId(`update-access-${app}`).first().click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Status now").selectOption("PROVISIONED");
+    await d.getByLabel("Who handles the next step").fill("Access support (service desk team)");
+    await d.getByLabel("What changed").fill(`${app} account created and approved today.`);
+    await d.getByTestId("save-access").click();
+    await toast(page, `${app} updated.`);
+  }
+
+  await as(page, "employee-leo");
+  await page.goto("/my-onboarding");
+  for (const app of ["Nova VPN", "Helix Service Desk", "Orion Portal"]) {
+    await page.getByTestId(`confirm-access-${app}`).click();
+    await toast(page, `${app} confirmed as working.`);
+  }
+  await expect(page.locator('[data-access="Helix Service Desk"]')).toContainText("Working");
+
+  await as(page, "demo-tl");
+  await page.goto("/employees/ONB-002");
+  await expect(page.getByTestId("assessed-level")).toHaveText("Not started");
+  await expect(page.getByTestId("unblock-steps")).toHaveCount(0);
+  // Same-day updates are updates, not contradictions: no conflict, reliability not "Conflicting".
+  await expect(page.locator('[data-gate="NO_MATERIAL_CONFLICT"]')).toHaveAttribute("data-status", "SATISFIED");
+  await expect(page.locator('[data-reliability="CONFLICTING"]')).toHaveCount(0);
+  await as(page, "demo-hr");
+  await page.goto("/preboarding");
+  await expect(page.getByText("Leo Marin")).toHaveCount(0);
+});
+
+test("6c. Technical Lead ticks Leo's remaining checks off and validates him: Leo finishes onboarding", async ({ page }) => {
+  await as(page, "demo-tl");
+  await page.goto("/employees/ONB-002");
+  await expect(page.locator('[data-gate="TECH_VALIDATION_APPROVED"] [data-testid^="tick-"]')).toHaveCount(0);
+  await expect(page.getByTestId("validation-form").getByText(/Evidence relied on/i)).toHaveCount(0);
+  for (const id of ["SCOPE_CONFIRMED", "OWNERS_ASSIGNED", "ACCESS_IDENTIFIED", "ACCESS_USABLE", "KT_AGREED", "EXECUTION_OBSERVED", "NO_MATERIAL_CONFLICT", "READINESS_DATE_RECORDED", "BLOCKERS_OWNED"]) {
+    const row = page.locator(`[data-gate="${id}"]`);
+    if ((await row.getAttribute("data-status")) === "SATISFIED") continue;
+    await row.getByTestId(`tick-${id}`).click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Sign-off note").fill("Checked this with Leo today.");
+    await d.getByTestId(`tick-${id}-confirm`).click();
+    await toast(page, /marked done/);
+    await expect(row).toHaveAttribute("data-status", "SATISFIED");
+    await expect(row.getByTestId(`signed-off-${id}`)).toContainText("Ben Okafor");
+  }
+  await expect(page.getByTestId("assessed-level")).toHaveText("Ready with support");
+
+  const form = page.getByTestId("validation-form");
+  await form.getByLabel("Validation decision").selectOption("APPROVED");
+  await form.getByLabel("Validated level").selectOption("INDEPENDENTLY_READY");
+  await form.getByLabel("Validation comment").fill("Every check confirmed with Leo; he handles tickets on his own.");
+  await form.getByTestId("record-validation").click();
+  await toast(page, "Validation decision recorded.");
+  await expect(page.getByTestId("validated-level")).toHaveText("Independently ready");
+  await expect(page.getByLabel(/Phase: Ready/)).toBeVisible();
+  await expect(page.getByText("Reported in the tracker").locator("..")).toContainText("Ready");
+  // Ticks are for onboarding only.
+  await expect(page.locator('[data-testid^="tick-"]')).toHaveCount(0);
+});
+
 test("7. PMO: generate the portfolio briefing and turn an insight into an improvement", async ({ page }) => {
   test.setTimeout(400_000);
   await as(page, "demo-pmo");

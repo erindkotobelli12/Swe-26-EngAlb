@@ -3,6 +3,7 @@ import { formatDate } from "@/lib/clock";
 import { EvidenceChip, ProvenanceBadge } from "@/components/ui/badges";
 import ReliabilityBadge from "@/components/ui/ReliabilityBadge";
 import { classifyAccess, classifyKT } from "@/modules/reliability/classify";
+import { AccessUpdateButton } from "./AccessUpdate";
 
 function personLine(p: PersonRef | null, fallback: string | null, role: string, project: string | null) {
   if (p?.name) return <span>{p.name}</span>;
@@ -24,7 +25,7 @@ export function Stakeholders({ state }: { state: CaseState }) {
   );
 }
 
-export function AccessTable({ state }: { state: CaseState }) {
+export function AccessTable({ state, canUpdate = false }: { state: CaseState; canUpdate?: boolean }) {
   if (!state.access.length) return <p className="text-sm text-subtle">No required applications are recorded for this case. Required access is <b>unknown</b>, not satisfied.</p>;
   return (
     <div className="overflow-x-auto">
@@ -34,7 +35,7 @@ export function AccessTable({ state }: { state: CaseState }) {
           {state.access.map((a) => (
             <tr key={a.id} className="border-t border-line align-top" data-access={a.application} data-status={a.status}>
               <td className="py-2 pr-3 font-semibold">{a.application}<p className="text-xs font-normal text-subtle">{a.requiredScope}</p><ReliabilityBadge r={classifyAccess(state, a)} compact /></td>
-              <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.status === "USABLE" ? "bg-emerald-50 text-emerald-700" : a.status === "PROVISIONED" || a.status === "APPROVED" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{ACCESS_STATUS_LABEL[a.status]}</span>{a.blockerReason && <p className="mt-1 text-xs text-subtle">{a.blockerReason}</p>}</td>
+              <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${a.status === "USABLE" ? "bg-emerald-50 text-emerald-700" : a.status === "PROVISIONED" || a.status === "APPROVED" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{ACCESS_STATUS_LABEL[a.status]}</span>{a.blockerReason && <p className="mt-1 text-xs text-subtle">{a.blockerReason}</p>}{canUpdate && a.status !== "USABLE" && <div className="mt-2"><AccessUpdateButton accessId={a.id} application={a.application} status={a.status} owner={a.owner} employeeName={state.employee.name} /></div>}</td>
               <td className="whitespace-nowrap py-2 pr-3">{a.requestDate ? formatDate(a.requestDate) : <span className="text-subtle">Unknown</span>}</td>
               <td className="py-2 pr-3">{a.owner ?? <span className="font-semibold text-red-600">Not recorded</span>}{a.handlerRole && <p className="text-xs text-subtle">Handled by {roleLabel(a.handlerRole)}</p>}</td>
               <td className="whitespace-nowrap py-2 pr-3">{a.nextFollowUp ? formatDate(a.nextFollowUp) : <span className="text-subtle">Not scheduled</span>}</td>

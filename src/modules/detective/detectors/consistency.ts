@@ -17,13 +17,17 @@ function valueLabel(field: string, value: string): string {
 
 /**
  * Multiple sources making different claims about the same field. Progression fields (access status, KT stage)
- * only conflict on the same date; a later value is an update, not a contradiction.
+ * only conflict on the same date, and only when both sources were recorded together: a value recorded later in
+ * OnboardIQ (an access update, the employee confirming it works, a reply) is an update, not a contradiction.
+ * This matters because the demo clock is pinned, so entries made today share a date with the latest email.
  */
 export const conflictingClaims: Detector = ({ state }) => {
   const senderRole = (c: ClaimItem) => state.evidence.find((e) => e.id === c.evidenceId)?.senderRole ?? null;
   const dateOf = (c: ClaimItem) => c.effectiveDate ?? state.evidence.find((e) => e.id === c.evidenceId)?.timestamp.slice(0, 10) ?? state.evaluationDate;
+  const recordedAt = (c: ClaimItem) => state.evidence.find((e) => e.id === c.evidenceId)?.ingestedAt ?? "";
   const byField = new Map<string, ClaimItem[]>();
-  for (const c of approvedClaims(state)) byField.set(c.field.toLowerCase(), [...(byField.get(c.field.toLowerCase()) ?? []), c]);
+  // Technical Lead ticks (gate.*) are decisions that can be undone, not competing reports.
+  for (const c of approvedClaims(state).filter((x) => !x.field.startsWith("gate."))) byField.set(c.field.toLowerCase(), [...(byField.get(c.field.toLowerCase()) ?? []), c]);
 
   const out: CandidateFinding[] = [];
   for (const [field, claims] of byField) {
@@ -33,6 +37,7 @@ export const conflictingClaims: Detector = ({ state }) => {
       const [a, b] = [claims[i], claims[j]];
       if (a.evidenceId === b.evidenceId || a.value.toLowerCase() === b.value.toLowerCase()) continue;
       const gap = Math.abs(daysBetween(dateOf(a), dateOf(b)));
+      if (progression && recordedAt(a) !== recordedAt(b)) continue; // the later entry supersedes the earlier one
       if (progression ? gap === 0 : gap <= thresholds.STALE_AFTER_DAYS) pairs.push([a, b]);
     }
     if (!pairs.length) continue;

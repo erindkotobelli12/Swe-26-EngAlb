@@ -31,8 +31,8 @@ export default async function OnboardingHome() {
         <StatCard label="Skills to confirm" value={skills.length} />
       </div>
       <section className="mb-6">
-        <h2 className="mb-3 text-base font-semibold text-ink">People</h2>
-        <DataTable rows={rows} rowKey={(r) => r.employeeId} caption="People in onboarding"
+        <h2 className="mb-3 text-base font-semibold text-ink">People in onboarding</h2>
+        <DataTable rows={rows.filter((r) => r.phase === "ONBOARDING")} rowKey={(r) => r.employeeId} caption="People in onboarding"
           empty={<EmptyState icon={GraduationCap} title="Nobody is in onboarding on your projects." />}
           columns={[
             { key: "name", header: "Person", cell: (r) => <PersonChip name={r.name} role={r.projectName ?? undefined} href={`/employees/${r.employeeId}`} isSample={r.isSample} /> },

@@ -47,7 +47,7 @@ describe("what-if simulator", () => {
       { kind: "ACCESS_STATUS", accessId: "ACC-LEO-ORION", status: "APPROVED" },
     ] });
     expect(r.current.level).toBe("Blocked");
-    expect(r.simulated.level).toBe("Pre-onboarding");
+    expect(r.simulated.level).toBe("Not started");
     expect(r.unblockedActivities).toEqual(["Practical ticket-handling KT"]);
     expect(r.blockersRemoved.join(" ")).toMatch(/Helix Service Desk \(root blocker\)/);
     expect(r.remainingPrerequisites).toEqual(expect.arrayContaining(["Orion Portal", "Nova VPN", "Practical ticket-handling KT"]));
